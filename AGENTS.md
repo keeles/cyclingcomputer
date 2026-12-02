@@ -12,7 +12,7 @@ learn something durable.
   - `gps-state` — merges RMC/GGA/GSA into a latest-fix snapshot.
 - `firmware/` — the ESP32-C6 binary. The only place that touches I2C, SPI, GPIO, BLE, clocks,
   and any async runtime. It is excluded from the workspace because it targets a different
-  architecture and will carry its own `.cargo/config.toml`; build it from its own directory.
+  architecture and carries its own `.cargo/config.toml`; build it from its own directory.
 - Root `Cargo.toml` is the workspace: `members = ["crates/*"]`, `exclude = ["firmware"]`.
 - Docs: `README.md` is public behavior, `ROADMAP.md` is the project plan, `AGENTS.md` files
   explain how to work. `crates/nmea/ROADMAP.md` is scratch planning.
@@ -49,8 +49,16 @@ cargo build -p nmea --target riscv32imac-unknown-none-elf   # proves no_std
 cargo run -p nmea --example replay          # replay tests/data/sample.nmea
 ```
 
-Firmware is not a workspace member and is not built by the commands above. Do not add it to
-`members`.
+Firmware is not a workspace member and is not built by the commands above. Build it from
+its own directory:
+
+```sh
+cd firmware
+cargo build     # ESP32-C6, riscv32imac-unknown-none-elf
+cargo run       # flash + monitor, requires espflash
+```
+
+Do not add firmware to `members`.
 
 The pre-existing clippy warnings (three `repeat_n`, one type-complexity) are known. Don't
 clean unrelated warnings in an otherwise focused change.

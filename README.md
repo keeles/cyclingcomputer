@@ -77,9 +77,16 @@ cargo build -p nmea --target riscv32imac-unknown-none-elf
 
 ### Firmware
 
-`firmware/` is excluded from the workspace because it builds for a different target and will have its own `.cargo/config.toml`.
+`firmware/` is excluded from the workspace because it builds for a different target and has its own `.cargo/config.toml`. It targets `riscv32imac-unknown-none-elf` and uses `esp-hal`.
 
-<!-- TODO: document toolchain setup, build, and flash commands once firmware bring-up is done -->
+```sh
+rustup target add riscv32imac-unknown-none-elf
+cd firmware
+cargo build     # debug firmware binary
+cargo run       # flash and monitor; requires espflash
+```
+
+Install the flasher with `cargo install espflash`.
 
 ## License
 

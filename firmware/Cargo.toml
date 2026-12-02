@@ -1,2 +1,29 @@
+[package]
+name = "firmware"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "firmware"
+path = "src/main.rs"
+test = false
+
+[dependencies]
 nmea = { path = "../crates/nmea" }
-state = { path = "../crates/gps-state" }
+gps-state = { path = "../crates/gps-state" }
+
+esp-hal = { version = "1.2.3", features = ["esp32c6"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32c6"] }
+esp-println = { version = "0.18.0", features = ["esp32c6"] }
+esp-backtrace = { version = "0.20.0", features = ["esp32c6", "panic-handler", "println"] }
+critical-section = "1.2.0"
+
+[profile.dev]
+# The default debug profile is too slow and too big for a resource-constrained device.
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = "fat"
+opt-level = "s"
