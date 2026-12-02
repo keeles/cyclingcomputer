@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "gps-state"
+version = "0.1.0"
+dependencies = [
+ "nmea",
+]
+
+[[package]]
 name = "nmea"
 version = "0.1.0"

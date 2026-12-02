@@ -1,1 +1,2 @@
 nmea = { path = "../crates/nmea" }
+state = { path = "../crates/gps-state" }
