@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`no_std`, currently zero-dependency NMEA 0183 parser library. It is the data-ingestion layer for an ESP32-C6 cycling computer that reads NMEA from an external GPS over UART. There is no README or CI; the code and inline tests are the source of truth.
+`no_std`, currently zero-dependency NMEA 0183 parser library. It is the transport-agnostic data-ingestion layer for an ESP32-C6 cycling computer: firmware reads bytes from the PA1010D GPS over I2C and feeds them in. `README.md` is the API spec and usage example; there is no CI. When this file and the code disagree, the code wins.
 
 ## Hard constraints
 
@@ -13,8 +13,10 @@
 
 ## Commands
 
+This crate is a member of the root workspace: run `cargo test -p nmea` from the repo root, or `cargo test` from the crate directory. `Cargo.lock` and the root `.gitignore` live at the repo root.
+
 - `cargo build` — required check for `no_std` compatibility.
-- `cargo test` — 89 library tests and 8 integration tests pass.
+- `cargo test` — 89 unit tests and 9 integration tests pass (8 in `tests/end_to_end.rs`, 1 in `tests/pipeline.rs`).
 - `cargo test rmc::tests::coord_known_values` — run one test by module path.
 - `cargo test --test pipeline` — run only `tests/pipeline.rs`.
 - `cargo test --test end_to_end` — run the raw-byte pipeline tests.

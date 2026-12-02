@@ -23,13 +23,15 @@ This is a learning project: the main purpose is to understand systems-level prog
 .
 ├── Cargo.toml          # workspace root
 ├── crates/
-│   └── nmea/           # NMEA 0183 parser (no_std)
+│   ├── nmea/           # NMEA 0183 parser (no_std)
+│   └── gps-state/      # GPS state aggregation (no_std, work in progress)
 ├── firmware/           # ESP32-C6 binary: hardware drivers and main loop
+├── AGENTS.md
 ├── README.md
 └── ROADMAP.md
 ```
 
-More crates (GPS state aggregation, UI, ride recording) will be added under `crates/` as they're needed.
+More crates (UI, ride recording) will be added under `crates/` as they're needed.
 
 ### Design principles
 
@@ -75,7 +77,7 @@ cargo build -p nmea --target riscv32imac-unknown-none-elf
 
 ### Firmware
 
-`firmware/` is excluded from the workspace because it builds for a different target and has its own `.cargo/config.toml`.
+`firmware/` is excluded from the workspace because it builds for a different target and will have its own `.cargo/config.toml`.
 
 <!-- TODO: document toolchain setup, build, and flash commands once firmware bring-up is done -->
 

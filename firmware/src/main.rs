@@ -1,6 +1,14 @@
+use nmea::{NmeaParser, Sentence};
+use state::GpsState;
+
 fn main() -> ! {
     // 1. init: clocks, I2C (GPS), SPI (display), GPIO (buttons)
+    todo!();
+
     // 2. create: Parser, GpsState, UI, display driver
+    let nmea_parser = NmeaParser::new();
+    let gps_state = GpsState::new();
+
     loop {
         let now = millis();
 
