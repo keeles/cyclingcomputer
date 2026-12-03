@@ -19,6 +19,7 @@ fn recent(last: Option<u32>, now_ms: u32) -> bool {
     matches!(last, Some(t) if now_ms.wrapping_sub(t) < STALE_AFTER_MS)
 }
 
+#[derive(PartialEq, Debug)]
 pub enum GpsStatus {
     Lost,
     Searching,
@@ -129,7 +130,160 @@ impl GpsState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nmea::NmeaParser;
+
+    fn gsa_nofix() -> String {
+        // mode, fix type 1, 12 empty satellite slots, then three 99.99 DOPs
+        format!("GPGSA,A,1{}99.99,99.99,99.99", ",".repeat(13))
+    }
+
+    /// "GPRMC,..." -> b"$GPRMC,...*6A\r\n", checksum computed for you.
+    fn frame(payload: &str) -> Vec<u8> {
+        let sum = payload.bytes().fold(0u8, |acc, b| acc ^ b);
+        format!("${payload}*{sum:02X}\r\n").into_bytes()
+    }
+
+    /// Run one payload through the real parser and return the Sentence.
+    fn parse(payload: &str) -> Sentence {
+        let mut parser = NmeaParser::new();
+        for b in frame(payload) {
+            if let Some(sentence) = parser.feed(b) {
+                return sentence.unwrap_or_else(|e| panic!("could not parse {payload}: {e:?}"));
+            }
+        }
+        panic!("payload produced no sentence: {payload}");
+    }
+
+    // ---------- sample payloads (no '$', no checksum) ----------
+
+    const RMC_VALID: &str = "GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W";
+    const RMC_VOID: &str = "GPRMC,123519,V,,,,,,,230394,,";
+    const GGA_FIX: &str = "GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,";
+    const GSA_3D: &str = "GPGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1";
 
     #[test]
-    fn new_state_not_fresh() {}
+    fn new_state_is_lost() {
+        let state = GpsState::new();
+        assert_eq!(state.status(0), GpsStatus::Lost);
+    }
+
+    #[test]
+    fn fix_goes_lost_after_silence() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), 0);
+
+        assert_eq!(state.status(0), GpsStatus::Fix);
+        assert_eq!(state.status(STALE_AFTER_MS - 1), GpsStatus::Fix);
+        assert_eq!(state.status(STALE_AFTER_MS), GpsStatus::Lost); // boundary: '<' means equal is stale
+    }
+
+    #[test]
+    fn status_over_time_table() {
+        const T0: u32 = 1_000;
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), T0);
+
+        // (now_ms, expected status): one scenario, many "params"
+        let cases = [
+            (T0, GpsStatus::Fix),
+            (T0 + STALE_AFTER_MS - 1, GpsStatus::Fix),
+            (T0 + STALE_AFTER_MS, GpsStatus::Lost),
+            (T0 + 10_000, GpsStatus::Lost),
+        ];
+        for (now_ms, expected) in cases {
+            assert_eq!(state.status(now_ms), expected, "at now_ms = {now_ms}");
+        }
+    }
+
+    #[test]
+    fn void_rmc_means_searching() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VOID), 0);
+
+        assert_eq!(state.status(0), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn unknown_sentence_keeps_link_alive() {
+        const T0: u32 = 0;
+        const T1: u32 = 1_500;
+        const T2: u32 = 3_000;
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), T0);
+        state.apply(&Sentence::Unknown, T1);
+
+        assert_eq!(state.status(T2), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn gga_alone_never_gives_a_fix() {
+        // apply parse(GGA_FIX) only; status should not be Fix
+        let mut state = GpsState::new();
+        state.apply(&parse(GGA_FIX), 0);
+
+        assert_eq!(state.status(0), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn timestamps_survive_u32_wraparound() {
+        // apply RMC at u32::MAX - 500; status(500) is 1001 ms later: still Fix
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), u32::MAX - 500);
+        assert_eq!(state.status(500), GpsStatus::Fix);
+    }
+
+    #[test]
+    fn valid_then_void_rmc_drops_to_searching() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), 0);
+        state.apply(&parse(RMC_VOID), 1_000);
+
+        assert_eq!(state.status(1_000), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn recent_gsa_no_fix_vetoes_position() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), 0);
+        state.apply(&parse(&gsa_nofix()), 0);
+
+        assert_eq!(state.status(0), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn gsa_alone_is_searching() {
+        let mut state = GpsState::new();
+        state.apply(&parse(GSA_3D), 0);
+
+        assert_eq!(state.status(0), GpsStatus::Searching);
+    }
+
+    #[test]
+    fn recovers_after_silence() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), 0);
+        assert_eq!(state.status(5_000), GpsStatus::Lost);
+
+        state.apply(&parse(RMC_VALID), 5_000);
+        assert_eq!(state.status(5_000), GpsStatus::Fix);
+    }
+
+    // Only once position() exists:
+    #[test]
+    fn status_and_position_never_disagree() {
+        let mut state = GpsState::new();
+        state.apply(&parse(RMC_VALID), 1_000);
+        state.apply(&parse(GGA_FIX), 1_000);
+        state.apply(&parse(GSA_3D), 1_000);
+
+        // sweep from the update time onward (earlier times would look like wraparound)
+        for now_ms in (1_000..11_000).step_by(100) {
+            let has_fix = state.status(now_ms) == GpsStatus::Fix;
+            assert_eq!(
+                has_fix,
+                state.position(now_ms).is_some(),
+                "at now_ms = {now_ms}"
+            );
+        }
+    }
 }
