@@ -28,8 +28,8 @@ Legend: `[x]` done, `[ ]` to do.
 - [x] `apply(sentence, now_ms)` merges RMC, GGA and GSA
 - [x] Fix acquired, fix lost, and invalid sentences handled correctly
 - [x] Staleness check, with `u32` millisecond wraparound handled
-- [ ] Detect a completed fix epoch (the trigger for recording one point per second)
-- [ ] Decide how multiple GSA sentences per cycle are merged
+- [x] Detect a completed fix epoch (the trigger for recording one point per second)
+- [x] Decide how multiple GSA sentences per cycle are merged
 
 **Done when:** replaying a recorded NMEA log produces a correct, sensible `GpsState` over time.
 
